@@ -2,6 +2,7 @@
 
 # dependencies
 node_modules/
+npm-debug.*
 
 # Expo
 .expo/
@@ -17,12 +18,19 @@ expo-env.d.ts
 *.p12
 *.key
 *.mobileprovision
+*.keystore
+
+# Keystore y builds de Android (privados, no se suben al repo)
+android-keys/
+android/app/build/
+android/.cxx/
+android/build/
+android/.gradle/
 
 # Metro
 .metro-health-check*
 
 # debug
-npm-debug.*
 yarn-debug.*
 yarn-error.*
 

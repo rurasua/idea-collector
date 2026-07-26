@@ -1,0 +1,286 @@
+import { View, Text, FlatList, Pressable, RefreshControl, TextInput, Alert } from 'react-native';
+import { useState, useEffect, useMemo } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useIdeasStore } from '@/store/ideas';
+import { useProyectosStore } from '@/store/proyectos';
+import { CenteredModal } from '@/components/CenteredModal';
+import type { Idea } from '@/db/schema';
+
+function formatDate(ms: number): string {
+  return new Date(ms).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
+}
+
+function IdeaCard({ idea, onPress, onDelete }: { idea: Idea; onPress: () => void; onDelete: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => ({
+        backgroundColor: pressed ? '#252932' : '#1A1D24',
+        borderRadius: 12,
+        padding: 16,
+        marginBottom: 12,
+      })}
+    >
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+        <Text style={{ color: '#F5F5F7', fontSize: 16, fontWeight: '700', flex: 1, marginRight: 12 }}>
+          {idea.titulo}
+        </Text>
+        <Pressable
+          onPress={onDelete}
+          hitSlop={8}
+          style={{ padding: 4 }}
+        >
+          <Text style={{ color: '#FF453A', fontSize: 12, fontWeight: '600' }}>Borrar</Text>
+        </Pressable>
+      </View>
+      {idea.descripcion ? (
+        <Text style={{ color: '#A0A0A8', fontSize: 14, lineHeight: 20, marginBottom: 8 }} numberOfLines={2}>
+          {idea.descripcion}
+        </Text>
+      ) : null}
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={{ color: '#6B6B73', fontSize: 12 }}>{formatDate(idea.createdAt)}</Text>
+        <Text style={{ color: '#0A84FF', fontSize: 12, fontWeight: '600' }}>Ver →</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+export default function ProyectoDetalleScreen() {
+  const params = useLocalSearchParams<{ id: string }>();
+  const proyectoId = params.id;
+
+  const proyectos = useProyectosStore((s) => s.proyectos);
+  const loadProyectos = useProyectosStore((s) => s.load);
+  const proyecto = useMemo(() => proyectos.find((p) => p.id === proyectoId), [proyectos, proyectoId]);
+
+  const ideasAll = useIdeasStore((s) => s.ideas);
+  const loadIdeasByProyecto = useIdeasStore((s) => s.loadByProyecto);
+  const createIdea = useIdeasStore((s) => s.create);
+  const removeIdea = useIdeasStore((s) => s.remove);
+
+  const ideas = useMemo(
+    () => ideasAll.filter((i) => i.proyectoId === proyectoId),
+    [ideasAll, proyectoId],
+  );
+
+  const [refreshing, setRefreshing] = useState(false);
+  const [showForm, setShowForm] = useState(false);
+  const [titulo, setTitulo] = useState('');
+  const [descripcion, setDescripcion] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    void loadProyectos();
+    void loadIdeasByProyecto(proyectoId);
+  }, [proyectoId]);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadIdeasByProyecto(proyectoId);
+    setRefreshing(false);
+  };
+
+  const closeForm = () => {
+    setShowForm(false);
+    setTitulo('');
+    setDescripcion('');
+  };
+
+  const onCreate = async () => {
+    if (!titulo.trim()) return;
+    setSaving(true);
+    try {
+      await createIdea({
+        proyectoId,
+        titulo: titulo.trim(),
+        descripcion: descripcion.trim() || null,
+      });
+      closeForm();
+    } catch (err) {
+      Alert.alert('Error', String(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!proyecto && proyectos.length > 0) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#0F1115', padding: 24, justifyContent: 'center' }}>
+        <Text style={{ color: '#F5F5F7', fontSize: 18, fontWeight: '700', marginBottom: 8 }}>
+          Proyecto no encontrado
+        </Text>
+        <Text style={{ color: '#A0A0A8', marginBottom: 16 }}>
+          Este proyecto ya no existe. Probablemente fue borrado.
+        </Text>
+        <Pressable
+          onPress={() => router.back()}
+          style={{ backgroundColor: '#0A84FF', borderRadius: 8, paddingVertical: 12, alignItems: 'center' }}
+        >
+          <Text style={{ color: '#F5F5F7', fontWeight: '700' }}>← Volver</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ flex: 1, backgroundColor: '#0F1115' }}>
+      <FlatList
+        data={ideas}
+        keyExtractor={(i) => i.id}
+        renderItem={({ item }) => (
+          <IdeaCard
+            idea={item}
+            onPress={() => router.push({ pathname: '/(main)/proyectos/[id]/ideas/[ideaId]' as any, params: { id: proyectoId, ideaId: item.id } })}
+            onDelete={() =>
+              Alert.alert('Borrar idea', `¿Borrar "${item.titulo}"?`, [
+                { text: 'Cancelar', style: 'cancel' },
+                { text: 'Borrar', style: 'destructive', onPress: () => removeIdea(item.id) },
+              ])
+            }
+          />
+        )}
+        contentContainerStyle={{ padding: 16, paddingTop: 64, paddingBottom: 32 }}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#0A84FF" />
+        }
+        ListHeaderComponent={
+          <View style={{ marginBottom: 16 }}>
+            <Text style={{ color: '#A0A0A8', fontSize: 12, fontWeight: '600', marginBottom: 4 }}>
+              PROYECTO
+            </Text>
+            <Text style={{ color: '#F5F5F7', fontSize: 20, fontWeight: '800', marginBottom: 4 }}>
+              {proyecto?.titulo ?? 'Cargando...'}
+            </Text>
+            {proyecto?.descripcion ? (
+              <Text style={{ color: '#A0A0A8', fontSize: 14, lineHeight: 20 }}>
+                {proyecto.descripcion}
+              </Text>
+            ) : null}
+            <Text style={{ color: '#6B6B73', fontSize: 12, marginTop: 8 }}>
+              {ideas.length} {ideas.length === 1 ? 'idea capturada' : 'ideas capturadas'}
+            </Text>
+            {ideas.length > 0 && (
+              <Pressable
+                onPress={() => router.push({ pathname: '/(main)/prompt', params: { proyectoId } })}
+                style={{
+                  marginTop: 12,
+                  backgroundColor: '#0A84FF',
+                  paddingVertical: 12,
+                  borderRadius: 8,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ color: '#F5F5F7', fontWeight: '700' }}>
+                  🪄 Generar Prompt Maestro ({ideas.length})
+                </Text>
+              </Pressable>
+            )}
+          </View>
+        }
+        ListEmptyComponent={
+          <View style={{ padding: 24, alignItems: 'center' }}>
+            <Text style={{ color: '#6B6B73', fontSize: 14, textAlign: 'center' }}>
+              Aún no hay ideas en este proyecto.{'\n'}Toca "+ Nueva idea" arriba a la derecha.
+            </Text>
+          </View>
+        }
+      />
+
+      {/* FAB arriba a la derecha — siempre visible */}
+      <Pressable
+        onPress={() => setShowForm(true)}
+        style={{
+          position: 'absolute',
+          top: 8,
+          right: 16,
+          backgroundColor: '#0A84FF',
+          paddingVertical: 10,
+          paddingHorizontal: 14,
+          borderRadius: 8,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 6,
+          shadowColor: '#000',
+          shadowOpacity: 0.4,
+          shadowRadius: 6,
+          shadowOffset: { width: 0, height: 2 },
+          elevation: 4,
+        }}
+      >
+        <Text style={{ color: '#F5F5F7', fontSize: 18, fontWeight: '700', lineHeight: 20 }}>+</Text>
+        <Text style={{ color: '#F5F5F7', fontSize: 14, fontWeight: '700' }}>Nueva idea</Text>
+      </Pressable>
+
+      <CenteredModal
+        visible={showForm}
+        title={`Nueva idea${proyecto ? ` en "${proyecto.titulo}"` : ''}`}
+        onClose={closeForm}
+      >
+        <Text style={{ color: '#A0A0A8', fontSize: 12, fontWeight: '600', marginBottom: 6 }}>
+          TÍTULO
+        </Text>
+        <TextInput
+          value={titulo}
+          onChangeText={setTitulo}
+          placeholder="Ej: Vi un SaaS similar en YouTube"
+          placeholderTextColor="#6B6B73"
+          autoFocus
+          style={{
+            backgroundColor: '#252932',
+            color: '#F5F5F7',
+            borderRadius: 8,
+            paddingHorizontal: 14,
+            paddingVertical: 12,
+            fontSize: 16,
+            marginBottom: 16,
+          }}
+        />
+        <Text style={{ color: '#A0A0A8', fontSize: 12, fontWeight: '600', marginBottom: 6 }}>
+          DESCRIPCIÓN <Text style={{ color: '#6B6B73' }}>(opcional)</Text>
+        </Text>
+        <TextInput
+          value={descripcion}
+          onChangeText={setDescripcion}
+          placeholder="Detalles, links, contexto..."
+          placeholderTextColor="#6B6B73"
+          multiline
+          numberOfLines={4}
+          style={{
+            backgroundColor: '#252932',
+            color: '#F5F5F7',
+            borderRadius: 8,
+            paddingHorizontal: 14,
+            paddingVertical: 12,
+            fontSize: 14,
+            minHeight: 96,
+            marginBottom: 20,
+          }}
+        />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Pressable
+            onPress={closeForm}
+            style={{ flex: 1, backgroundColor: '#252932', borderRadius: 8, paddingVertical: 14, alignItems: 'center' }}
+          >
+            <Text style={{ color: '#A0A0A8', fontWeight: '600' }}>Cancelar</Text>
+          </Pressable>
+          <Pressable
+            onPress={onCreate}
+            disabled={!titulo.trim() || saving}
+            style={{
+              flex: 1,
+              backgroundColor: titulo.trim() ? '#0A84FF' : '#252932',
+              borderRadius: 8,
+              paddingVertical: 14,
+              alignItems: 'center',
+            }}
+          >
+            <Text style={{ color: titulo.trim() ? '#F5F5F7' : '#6B6B73', fontWeight: '700' }}>
+              {saving ? 'Guardando...' : 'Guardar'}
+            </Text>
+          </Pressable>
+        </View>
+      </CenteredModal>
+    </View>
+  );
+}
