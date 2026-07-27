@@ -33,22 +33,39 @@ export default function RootLayout() {
   // El plugin nativo guarda el intent. Lo leemos al estar ready y navegamos.
   useEffect(() => {
     if (!ready) return;
+    console.log('[share] useEffect: app ready, checking for shared content...');
     // Limpiar primero por si quedaron archivos de un share previo.
-    ReceiveSharingIntent.clearReceivedFiles();
+    try {
+      ReceiveSharingIntent.clearReceivedFiles();
+      console.log('[share] clearReceivedFiles OK');
+    } catch (e) {
+      console.warn('[share] clearReceivedFiles error:', String(e));
+    }
     ReceiveSharingIntent.getReceivedFiles(
       (files: any) => {
-        if (!files || files.length === 0) return;
+        console.log('[share] getReceivedFiles callback fired. files=', JSON.stringify(files));
+        if (!files || files.length === 0) {
+          console.log('[share] no files received, staying on home');
+          return;
+        }
         // Tomamos el primer archivo compartido.
         const f = files[0];
+        console.log('[share] processing file:', JSON.stringify(f));
         const params: Record<string, string> = {};
         if (f.weblink || f.url) params.url = f.weblink || f.url;
         if (f.text) params.text = f.text;
         if (f.message) params.message = f.message;
+        console.log('[share] navigating to post-share with params:', JSON.stringify(params));
         if (Object.keys(params).length > 0) {
           router.replace({ pathname: '/(main)/post-share' as any, params });
+        } else {
+          console.warn('[share] no URL/text/message in shared file, ignoring');
         }
       },
-      (_err: any) => { /* no hay share */ },
+      (err: any) => {
+        console.warn('[share] getReceivedFiles error:', String(err));
+      },
+      'text/*',
     );
   }, [ready]);
 
