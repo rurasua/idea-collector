@@ -31,16 +31,15 @@ export default function RootLayout() {
 
   // SPEC-008: detectar si la app se abrio por Share Sheet y navegar a post-share.
   // El plugin nativo guarda el intent. Lo leemos al estar ready y navegamos.
+  //
+  // IMPORTANTE: el plugin v2.0.0 tiene un quirk:
+  //   - clearReceivedFiles() setea isClear=true internamente.
+  //   - getReceivedFiles() solo llama al callback si !isClear.
+  // Por eso, si llamamos clear ANTES de get, el callback nunca dispara.
+  // Solucion: llamar get primero, clear solo despues de procesar.
   useEffect(() => {
     if (!ready) return;
     console.log('[share] useEffect: app ready, checking for shared content...');
-    // Limpiar primero por si quedaron archivos de un share previo.
-    try {
-      ReceiveSharingIntent.clearReceivedFiles();
-      console.log('[share] clearReceivedFiles OK');
-    } catch (e) {
-      console.warn('[share] clearReceivedFiles error:', String(e));
-    }
     ReceiveSharingIntent.getReceivedFiles(
       (files: any) => {
         console.log('[share] getReceivedFiles callback fired. files=', JSON.stringify(files));
@@ -48,7 +47,6 @@ export default function RootLayout() {
           console.log('[share] no files received, staying on home');
           return;
         }
-        // Tomamos el primer archivo compartido.
         const f = files[0];
         console.log('[share] processing file:', JSON.stringify(f));
         const params: Record<string, string> = {};
@@ -57,6 +55,8 @@ export default function RootLayout() {
         if (f.message) params.message = f.message;
         console.log('[share] navigating to post-share with params:', JSON.stringify(params));
         if (Object.keys(params).length > 0) {
+          // Limpiar DESPUES de leer (no antes).
+          ReceiveSharingIntent.clearReceivedFiles();
           router.replace({ pathname: '/(main)/post-share' as any, params });
         } else {
           console.warn('[share] no URL/text/message in shared file, ignoring');
