@@ -53,6 +53,7 @@ export default function RootLayout() {
           <Stack.Screen name="(main)/proyectos/[id]/ideas/[ideaId]" options={{ title: 'Idea' }} />
           <Stack.Screen name="(main)/prompt" options={{ title: 'Prompt maestro' }} />
           <Stack.Screen name="(main)/settings" options={{ title: 'Settings' }} />
+          <Stack.Screen name="(main)/post-share" options={{ title: 'Guardar idea' }} />
         </Stack>
       </SafeAreaProvider>
     </GestureHandlerRootView>
