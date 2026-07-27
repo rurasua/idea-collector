@@ -1,7 +1,8 @@
-import { Stack } from 'expo-router';
+import { Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import ReceiveSharingIntent from 'react-native-receive-sharing-intent';
 import '../global.css';
 
 import { useIdeasStore } from '@/store/ideas';
@@ -27,6 +28,29 @@ export default function RootLayout() {
       }
     })();
   }, [load]);
+
+  // SPEC-008: detectar si la app se abrio por Share Sheet y navegar a post-share.
+  // El plugin nativo guarda el intent. Lo leemos al estar ready y navegamos.
+  useEffect(() => {
+    if (!ready) return;
+    // Limpiar primero por si quedaron archivos de un share previo.
+    ReceiveSharingIntent.clearReceivedFiles();
+    ReceiveSharingIntent.getReceivedFiles(
+      (files: any) => {
+        if (!files || files.length === 0) return;
+        // Tomamos el primer archivo compartido.
+        const f = files[0];
+        const params: Record<string, string> = {};
+        if (f.weblink || f.url) params.url = f.weblink || f.url;
+        if (f.text) params.text = f.text;
+        if (f.message) params.message = f.message;
+        if (Object.keys(params).length > 0) {
+          router.replace({ pathname: '/(main)/post-share' as any, params });
+        }
+      },
+      (_err: any) => { /* no hay share */ },
+    );
+  }, [ready]);
 
   if (!ready) {
     return (
