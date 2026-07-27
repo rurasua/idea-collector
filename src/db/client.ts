@@ -220,7 +220,43 @@ export async function deleteIdea(id: string): Promise<void> {
 }
 
 // ============================================================
-// HELPERS
+// HELPERS DE STORAGE (para Settings UI)
+// ============================================================
+
+export async function getDatabaseSize(): Promise<number> {
+  try {
+    const db = await getDatabase();
+    // page_count * page_size da el tamaño real del archivo DB.
+    const result = db.executeSync('PRAGMA page_count');
+    const pageCount = Number(result.rows?.[0]?.page_count ?? 0);
+    const result2 = db.executeSync('PRAGMA page_size');
+    const pageSize = Number(result2.rows?.[0]?.page_size ?? 4096);
+    return pageCount * pageSize;
+  } catch (err) {
+    console.warn('getDatabaseSize failed:', String(err));
+    return 0;
+  }
+}
+
+export interface DatabaseSnapshot {
+  generatedAt: number;
+  schemaVersion: number;
+  proyectos: Proyecto[];
+  ideas: Idea[];
+}
+
+export async function exportAllAsJson(): Promise<DatabaseSnapshot> {
+  const [proyectos, ideas] = await Promise.all([listProyectos(), listIdeas()]);
+  return {
+    generatedAt: Date.now(),
+    schemaVersion: SCHEMA_VERSION,
+    proyectos,
+    ideas,
+  };
+}
+
+// ============================================================
+// HELPERS DE ROWS
 // ============================================================
 
 interface RawIdeaRow {

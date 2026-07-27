@@ -190,3 +190,88 @@ async function google(key: string, model: string, prompt: string, opts: Generate
     tokensOutput: data.usageMetadata?.candidatesTokenCount,
   };
 }
+
+// ============================================================
+// TEST DE CONEXION (para Settings UI)
+// ============================================================
+// Cada proveedor expone un endpoint barato para validar que la API key es correcta.
+// 4 son OpenAI-compatible (GET /v1/models), Anthropic usa POST minimo, Google usa GET con key.
+
+export interface TestResult {
+  ok: boolean;
+  message: string;
+  latencyMs?: number;
+}
+
+export async function testConnection(proveedor: Proveedor, apiKey: string): Promise<TestResult> {
+  if (!apiKey || apiKey.trim().length === 0) {
+    return { ok: false, message: 'API key vacia' };
+  }
+  const start = Date.now();
+  try {
+    let url: string;
+    let headers: Record<string, string> = {};
+
+    switch (proveedor) {
+      case 'openai':
+        url = 'https://api.openai.com/v1/models';
+        headers = { Authorization: `Bearer ${apiKey}` };
+        break;
+      case 'anthropic':
+        url = 'https://api.anthropic.com/v1/messages';
+        headers = {
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+          'Content-Type': 'application/json',
+        };
+        // Anthropic no tiene GET /v1/models; usamos un POST con max_tokens minimo.
+        const anthropicRes = await fetch(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            model: 'claude-3-haiku-20240307',
+            max_tokens: 1,
+            messages: [{ role: 'user', content: 'ping' }],
+          }),
+        });
+        const latency = Date.now() - start;
+        if (anthropicRes.ok || anthropicRes.status === 400) {
+          // 400 = payload error pero la key es valida (a veces); 200 = todo OK.
+          // 401 = key invalida; 403 = key sin permisos.
+          if (anthropicRes.status === 401 || anthropicRes.status === 403) {
+            return { ok: false, message: `Auth invalida (${anthropicRes.status})`, latencyMs: latency };
+          }
+          return { ok: true, message: `Conectado (${latency}ms)`, latencyMs: latency };
+        }
+        return { ok: false, message: `HTTP ${anthropicRes.status}`, latencyMs: latency };
+
+      case 'google':
+        url = `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`;
+        break;
+      case 'openrouter':
+        url = 'https://openrouter.ai/api/v1/models';
+        headers = { Authorization: `Bearer ${apiKey}` };
+        break;
+      case 'minimax':
+        url = 'https://api.minimaxi.chat/v1/models';
+        headers = { Authorization: `Bearer ${apiKey}` };
+        break;
+      case 'moonshot':
+        url = 'https://api.moonshot.cn/v1/models';
+        headers = { Authorization: `Bearer ${apiKey}` };
+        break;
+    }
+
+    const res = await fetch(url, { method: 'GET', headers });
+    const latency = Date.now() - start;
+    if (res.ok) {
+      return { ok: true, message: `Conectado (${latency}ms)`, latencyMs: latency };
+    }
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, message: `Auth invalida (${res.status})`, latencyMs: latency };
+    }
+    return { ok: false, message: `HTTP ${res.status}`, latencyMs: latency };
+  } catch (err: any) {
+    return { ok: false, message: `Red: ${err?.message ?? 'error'}` };
+  }
+}

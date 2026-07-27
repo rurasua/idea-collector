@@ -217,6 +217,29 @@ export default function HomeScreen() {
         }
       />
 
+      {/* ⚙️ Settings (izquierda del FAB) */}
+      <Pressable
+        onPress={() => router.push('/(main)/settings' as any)}
+        style={{
+          position: 'absolute',
+          top: 8,
+          right: 210,
+          backgroundColor: '#252932',
+          width: 40,
+          height: 40,
+          borderRadius: 20,
+          alignItems: 'center',
+          justifyContent: 'center',
+          shadowColor: '#000',
+          shadowOpacity: 0.4,
+          shadowRadius: 6,
+          shadowOffset: { width: 0, height: 2 },
+          elevation: 4,
+        }}
+      >
+        <Text style={{ color: '#F5F5F7', fontSize: 18 }}>⚙️</Text>
+      </Pressable>
+
       {/* FAB arriba a la derecha — siempre visible */}
       <Pressable
         onPress={() => setShowForm(true)}
