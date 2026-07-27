@@ -1,10 +1,15 @@
 import { View, Text, FlatList, Pressable, RefreshControl, TextInput, Alert } from 'react-native';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { router } from 'expo-router';
 import { useProyectosStore } from '@/store/proyectos';
 import { useIdeasStore } from '@/store/ideas';
 import { CenteredModal } from '@/components/CenteredModal';
+import { UpdateBanner } from '@/components/UpdateBanner';
+import { checkForUpdate, type UpdateInfo } from '@/services/update-checker';
 import type { Proyecto } from '@/db/schema';
+
+// Version actual hardcoded desde app.json. La fuente de verdad es app.json (expo.version).
+const APP_VERSION = '0.1.0';
 
 function formatDate(ms: number): string {
   return new Date(ms).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
@@ -70,6 +75,16 @@ export default function HomeScreen() {
   const [titulo, setTitulo] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [saving, setSaving] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+
+  // SPEC-011: check de update al montar el Home.
+  useEffect(() => {
+    let cancelled = false;
+    checkForUpdate(APP_VERSION).then((info) => {
+      if (!cancelled) setUpdateInfo(info);
+    });
+    return () => { cancelled = true; };
+  }, []);
 
   const counts = useMemo(() => {
     const map = new Map<string, number>();
@@ -190,6 +205,12 @@ export default function HomeScreen() {
         contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
         ListHeaderComponent={
           <View>
+            {updateInfo && (
+              <UpdateBanner
+                info={updateInfo}
+                onDismiss={() => setUpdateInfo(null)}
+              />
+            )}
             {Hero}
             {proyectos.length > 0 && (
               <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
