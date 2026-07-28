@@ -7,4 +7,4 @@
 //   - expo-constants funciona pero agrega una dep extra.
 //   - Una constante compartida es la solucion mas simple y honesta.
 
-export const APP_VERSION = '0.2.0';
+export const APP_VERSION = '0.3.0';
