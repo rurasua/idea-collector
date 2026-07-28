@@ -9,7 +9,7 @@ import { checkForUpdate, type UpdateInfo } from '@/services/update-checker';
 import type { Proyecto } from '@/db/schema';
 
 // Version actual hardcoded desde app.json. La fuente de verdad es app.json (expo.version).
-const APP_VERSION = '0.1.0';
+const APP_VERSION = '0.2.0';
 
 function formatDate(ms: number): string {
   return new Date(ms).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
