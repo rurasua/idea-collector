@@ -1,10 +1,13 @@
 // SPEC-012 - CaptureImageButton.
-// Boton reutilizable: tap abre Alert (Camara / Galeria), captura,
-// corre OCR, llama a onCapture con { imagePath, ocrTexto }.
+// Tap abre Alert: Camara (vista en vivo) / Galeria (picker).
+// Caso camara: abre el componente <CameraCapture> full-screen.
+// Caso galeria: usa expo-image-picker.
+// En ambos casos corre OCR on-device y llama onCapture.
 
 import { View, Text, Pressable, ActivityIndicator, Alert } from 'react-native';
 import { useState } from 'react';
-import { useCameraPermissions } from 'expo-camera';
+import * as ImagePicker from 'expo-image-picker';
+import { CameraCapture } from './CameraCapture';
 import { pickFromGallery, type CaptureResult } from '@/services/image-ocr';
 
 interface CaptureImageButtonProps {
@@ -12,53 +15,71 @@ interface CaptureImageButtonProps {
   disabled?: boolean;
 }
 
+type Source = 'menu' | 'camera' | 'gallery';
+
 export function CaptureImageButton({ onCapture, disabled }: CaptureImageButtonProps) {
-  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
+  const [source, setSource] = useState<Source>('menu');
   const [busy, setBusy] = useState(false);
 
-  async function handlePress() {
+  function handlePress() {
     if (busy) return;
-    // Alert con botones (mismo patron en iOS y Android).
-    const choice = await new Promise<'camera' | 'gallery' | 'canceled'>((resolve) => {
-      Alert.alert(
-        'Capturar imagen',
-        'De donde sacamos la imagen?',
-        [
-          { text: 'Cancelar', style: 'cancel', onPress: () => resolve('canceled') },
-          { text: 'Galeria', onPress: () => resolve('gallery') },
-          { text: 'Camara', onPress: () => resolve('camera') },
-        ],
-      );
-    });
-    if (choice === 'canceled') return;
+    // Alert con 2 opciones: Camara (abre vista en vivo) o Galeria (picker).
+    Alert.alert(
+      'Capturar imagen',
+      'De donde sacamos la imagen?',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Camara', onPress: () => setSource('camera') },
+        { text: 'Galeria', onPress: () => setSource('gallery') },
+      ],
+    );
+  }
 
+  async function handleCameraCapture(uri: string) {
     setBusy(true);
     try {
-      let result: CaptureResult | null = null;
-      if (choice === 'gallery') {
-        result = await pickFromGallery();
-      } else {
-        // Camara: pedir permiso + tomar foto. Para v0.4 simplificamos y
-        // derivamos al picker (la app de camara del SO queda en galeria).
-        if (!cameraPermission?.granted) {
-          const r = await requestCameraPermission();
-          if (!r.granted) {
-            Alert.alert(
-              'Permiso denegado',
-              'Para tomar fotos, concedé permiso de camara en Ajustes',
-            );
-            return;
-          }
-        }
-        // Por simplicidad: usamos picker (incluye fotos recien tomadas).
-        result = await pickFromGallery();
-      }
-      if (result) onCapture(result);
+      const { processImage } = await import('@/services/image-ocr');
+      const result = await processImage(uri);
+      setSource('menu');
+      onCapture(result);
     } catch (err: any) {
-      Alert.alert('Error', err?.message ?? 'No se pudo capturar la imagen');
+      Alert.alert('Error', err?.message ?? 'No se pudo procesar la imagen');
     } finally {
       setBusy(false);
     }
+  }
+
+  async function handleGalleryPick() {
+    setBusy(true);
+    try {
+      const result = await pickFromGallery();
+      setSource('menu');
+      if (result) onCapture(result);
+    } catch (err: any) {
+      Alert.alert('Error', err?.message ?? 'No se pudo abrir la galeria');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (source === 'camera') {
+    return (
+      <CameraCapture
+        onCapture={handleCameraCapture}
+        onCancel={() => setSource('menu')}
+      />
+    );
+  }
+
+  if (source === 'gallery') {
+    // Trigger picker una vez, luego volver al menu.
+    // Usamos useEffect-equivalente: llamado en cada render de 'gallery'.
+    handleGalleryPick();
+    return (
+      <View style={{ padding: 20 }}>
+        <ActivityIndicator size="large" color="#0A84FF" />
+      </View>
+    );
   }
 
   return (

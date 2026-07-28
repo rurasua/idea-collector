@@ -2,13 +2,14 @@
 // Se abre cuando el usuario comparte una URL/texto desde otra app.
 // Muestra el contenido + un selector de proyecto + boton Guardar.
 
-import { View, Text, TextInput, Pressable, Alert, ScrollView } from 'react-native';
+import { View, Text, TextInput, Pressable, Alert, ScrollView, Image, ActivityIndicator } from 'react-native';
 import { useState, useEffect, useMemo } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import ReceiveSharingIntent from 'react-native-receive-sharing-intent';
 import { useProyectosStore } from '@/store/proyectos';
 import { useIdeasStore } from '@/store/ideas';
 import { parseSharedIntent, extractDomain, type SharedContent } from '@/services/share-handler';
+import { processImage } from '@/services/image-ocr';
 
 export default function PostShareScreen() {
   const proyectos = useProyectosStore((s) => s.proyectos);
@@ -20,6 +21,8 @@ export default function PostShareScreen() {
   const [selectedProyectoId, setSelectedProyectoId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [saving, setSaving] = useState(false);
+  const [ocrTexto, setOcrTexto] = useState<string | null>(null);
+  const [processingImage, setProcessingImage] = useState(false);
 
   // 1. Intentar leer de query params (cuando se navega manualmente).
   useEffect(() => {
@@ -33,16 +36,28 @@ export default function PostShareScreen() {
       (files: any) => {
         if (!files || files.length === 0) return;
         const f = files[0];
+        // SPEC-012: el plugin devuelve files[] con uri y mimeType para imagenes.
         const parsed = parseSharedIntent({
           url: f.weblink || f.url,
           text: f.text,
           message: f.message,
+          files: f.filePath ? [{ uri: f.filePath, mimeType: f.mimeType }] : undefined,
         });
         if (parsed) setContent(parsed);
       },
       (_err: any) => { /* silent: no hay nada compartido */ },
     );
   }, []);
+
+  // SPEC-012: cuando el contenido es imagen, correr OCR automaticamente.
+  useEffect(() => {
+    if (content?.type !== 'image' || !content.imagePath) return;
+    setProcessingImage(true);
+    processImage(content.imagePath)
+      .then((r) => setOcrTexto(r.ocrTexto || null))
+      .catch(() => setOcrTexto(null))
+      .finally(() => setProcessingImage(false));
+  }, [content]);
 
   useEffect(() => {
     loadProyectos();
@@ -62,15 +77,29 @@ export default function PostShareScreen() {
     try {
       const proyecto = proyectos.find((p) => p.id === selectedProyectoId);
       const tags = content.domain ? [content.domain] : [];
-      const titulo = content.type === 'url'
-        ? `Referencia: ${content.domain ?? 'web'}`
-        : (content.text?.slice(0, 60) ?? 'Idea compartida');
-      const descripcion = content.type === 'url' ? (content.url ?? '') : (content.text ?? '');
+      let titulo: string;
+      let descripcion: string | null;
+      let imagenPath: string | null = null;
+      let ocr: string | null = null;
+      if (content.type === 'image') {
+        titulo = 'Imagen capturada';
+        descripcion = ocrTexto || null;
+        imagenPath = content.imagePath ?? null;
+        ocr = ocrTexto;
+      } else if (content.type === 'url') {
+        titulo = `Referencia: ${content.domain ?? 'web'}`;
+        descripcion = content.url ?? '';
+      } else {
+        titulo = content.text?.slice(0, 60) ?? 'Idea compartida';
+        descripcion = content.text ?? '';
+      }
       await createIdea({
         proyectoId: selectedProyectoId,
         titulo,
         descripcion,
         tags,
+        imagenPath,
+        ocrTexto: ocr,
       });
       Alert.alert('Guardado', `Idea guardada en "${proyecto?.titulo}".`, [
         { text: 'OK', onPress: () => router.replace(`/(main)/proyectos/${selectedProyectoId}`) },
@@ -105,6 +134,38 @@ export default function PostShareScreen() {
               {content.domain ?? 'web'}
             </Text>
             <Text style={{ color: '#A0A0A8', fontSize: 12, lineHeight: 18 }}>{content.url}</Text>
+          </>
+        ) : content.type === 'image' ? (
+          <>
+            <Text style={{ color: '#F5F5F7', fontSize: 14, fontWeight: '700', marginBottom: 8 }}>
+              Imagen compartida
+            </Text>
+            {content.imagePath && (
+              <Image
+                source={{ uri: content.imagePath }}
+                style={{ width: '100%', height: 200, borderRadius: 8, marginBottom: 8 }}
+                resizeMode="contain"
+              />
+            )}
+            {processingImage ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                <ActivityIndicator size="small" color="#0A84FF" />
+                <Text style={{ color: '#A0A0A8', fontSize: 12 }}>Extrayendo texto...</Text>
+              </View>
+            ) : ocrTexto ? (
+              <>
+                <Text style={{ color: '#6B6B73', fontSize: 11, fontWeight: '700', letterSpacing: 1, marginBottom: 4 }}>
+                  TEXTO DETECTADO
+                </Text>
+                <Text style={{ color: '#F5F5F7', fontSize: 12, lineHeight: 18 }} numberOfLines={6}>
+                  {ocrTexto}
+                </Text>
+              </>
+            ) : (
+              <Text style={{ color: '#6B6B73', fontSize: 12 }}>
+                No se detecto texto en la imagen.
+              </Text>
+            )}
           </>
         ) : (
           <Text style={{ color: '#F5F5F7', fontSize: 14, lineHeight: 20 }}>{content.text}</Text>
