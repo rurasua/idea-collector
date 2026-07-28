@@ -1,14 +1,17 @@
 // SPEC-013 - VoiceButton.
 // Componente reutilizable: tap para empezar/parar de dictar.
 // Estados visuales: idle (azul) / listening (rojo) / error (gris).
+//
+// Conecta useSpeechRecognitionEvent (hook de Expo) para recibir los
+// eventos del plugin. Mantiene estado local via voiceRecorder singleton.
 
 import { View, Text, Pressable, ActivityIndicator, Alert } from 'react-native';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
+import { useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { voiceRecorder, type VoiceState } from '@/services/voice-recorder';
 
 interface VoiceButtonProps {
-  // Texto actual del input de descripcion. Se concatena al transcript
-  // cuando el usuario quiere agregar sin perder lo que ya tiene.
+  // Callback cuando hay transcript nuevo. El transcript se pasa al input.
   onTranscript: (text: string) => void;
   // Locale. Default es-ES.
   locale?: string;
@@ -20,32 +23,52 @@ interface VoiceButtonProps {
 export function VoiceButton({ onTranscript, locale = 'es-ES', appendMode = false }: VoiceButtonProps) {
   const [state, setState] = useState<VoiceState>(voiceRecorder.getState());
   const [available, setAvailable] = useState<boolean | null>(null);
+  // Ref para evitar stale closures en los handlers.
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
+  // Suscribirse al estado del recorder.
   useEffect(() => {
     voiceRecorder.init();
     const unsub = voiceRecorder.subscribe(setState);
-    // Verificar disponibilidad del servicio de voz.
     voiceRecorder.isAvailable().then(setAvailable);
     return () => {
       unsub();
-      // No destruimos el recorder aca porque es un singleton.
-      // Si el componente se desmonta y se vuelve a montar, el listener se re-suscribe.
     };
   }, []);
 
+  // Hook de Expo: escuchar eventos del plugin. Usamos las funciones
+  // exportadas del recorder para mantener la logica de estado centralizada.
+  useSpeechRecognitionEvent('start', () => {
+    // El plugin comenzo a escuchar. El recorder ya esta en 'listening'.
+  });
+
+  useSpeechRecognitionEvent('result', (event) => {
+    // evento del plugin: el recorder actualiza su estado.
+    voiceRecorder.handleResult(event);
+  });
+
+  useSpeechRecognitionEvent('error', (event) => {
+    voiceRecorder.handleError(event);
+  });
+
+  useSpeechRecognitionEvent('end', () => {
+    // El plugin termino de escuchar (por timeout del SO o stop manual).
+    // Forzamos estado idle para que la UI se actualice.
+    voiceRecorder.markEnded();
+  });
+
   async function handlePress() {
-    if (!available) {
+    if (available === false) {
       Alert.alert(
         'Voz no disponible',
         'Tu celular no tiene servicio de reconocimiento de voz. Podes escribir la idea manualmente.',
       );
       return;
     }
-    if (state.status === 'listening') {
+    if (stateRef.current.status === 'listening') {
       await voiceRecorder.stop();
     } else {
-      // Si estamos en appendMode, arrancamos vacio (concatenamos al parar).
-      // Si NO, limpiamos el transcript previo.
       if (!appendMode) {
         voiceRecorder.clear();
       }
@@ -53,24 +76,27 @@ export function VoiceButton({ onTranscript, locale = 'es-ES', appendMode = false
     }
   }
 
-  // Cuando termina de escuchar y hay transcript nuevo, lo pasamos al input.
+  // Cuando termina de escuchar (isFinal) y hay transcript nuevo, lo pasamos
+  // al input del padre. Ademas forzamos status a idle (por si el evento
+  // 'end' no llego todavia).
   useEffect(() => {
     if (state.status === 'idle' && state.transcript) {
-      onTranscript(state.transcript);
+      const t = state.transcript;
       voiceRecorder.clear();
+      onTranscript(t);
     }
   }, [state.status, state.transcript]);
 
   // Visual segun estado.
-  let bg = '#0A84FF'; // idle (azul accent)
+  let bg = '#0A84FF';
   let icon = '🎙️';
   let label = 'Dictar';
   if (state.status === 'listening') {
-    bg = '#FF453A'; // rojo cuando escucha
+    bg = '#FF453A';
     icon = '⏹️';
     label = 'Detener';
   } else if (available === false) {
-    bg = '#252932'; // gris si no disponible
+    bg = '#252932';
     icon = '🎙️';
     label = 'No disponible';
   }
@@ -101,8 +127,6 @@ export function VoiceButton({ onTranscript, locale = 'es-ES', appendMode = false
         <Pressable
           onPress={() => {
             voiceRecorder.clear();
-            // Tambien limpiamos el transcript local para que se re-renderice.
-            setState({ ...state, transcript: '' });
           }}
           style={{ padding: 6 }}
         >

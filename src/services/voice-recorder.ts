@@ -74,10 +74,21 @@ class VoiceRecorder {
 
   async stop(): Promise<void> {
     try {
+      // Forzamos estado idle ANTES de pedir stop al plugin, para que la UI
+      // se actualice inmediatamente. Si el stop falla, ya quedamos en idle.
+      this.setState({ status: 'idle' });
       ExpoSpeechRecognitionModule.stop();
     } catch (err: any) {
       this.setState({ status: 'idle' });
     }
+  }
+
+  /**
+   * Llamado por VoiceButton cuando recibe el evento 'end' del plugin.
+   * Solo fuerza estado idle (el transcript ya se actualizo en handleResult).
+   */
+  markEnded() {
+    this.setState({ status: 'idle' });
   }
 
   clear() {
