@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useIdeasStore } from '@/store/ideas';
 import { useProyectosStore } from '@/store/proyectos';
 import { CenteredModal } from '@/components/CenteredModal';
+import { Linkify } from '@/components/Linkify';
 import type { Idea } from '@/db/schema';
 
 function formatDate(ms: number): string {
@@ -34,9 +35,11 @@ function IdeaCard({ idea, onPress, onDelete }: { idea: Idea; onPress: () => void
         </Pressable>
       </View>
       {idea.descripcion ? (
-        <Text style={{ color: '#A0A0A8', fontSize: 14, lineHeight: 20, marginBottom: 8 }} numberOfLines={2}>
-          {idea.descripcion}
-        </Text>
+        <Linkify
+          text={idea.descripcion}
+          style={{ color: '#A0A0A8', fontSize: 14, lineHeight: 20, marginBottom: 8 }}
+          numberOfLines={2}
+        />
       ) : null}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Text style={{ color: '#6B6B73', fontSize: 12 }}>{formatDate(idea.createdAt)}</Text>

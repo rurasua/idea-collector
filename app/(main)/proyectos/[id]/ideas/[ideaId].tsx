@@ -1,4 +1,5 @@
 import { View, Text, TextInput, Pressable, Alert, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
+import { Linkify } from '@/components/Linkify';
 import { useState, useEffect, useMemo } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useIdeasStore } from '@/store/ideas';
@@ -144,9 +145,10 @@ export default function IdeaDetalleScreen() {
                 <Text style={{ color: '#A0A0A8', fontSize: 12, fontWeight: '700', letterSpacing: 1.5, marginBottom: 10 }}>
                   DESCRIPCIÓN
                 </Text>
-                <Text style={{ color: '#F5F5F7', fontSize: 15, lineHeight: 24 }}>
-                  {idea.descripcion}
-                </Text>
+                <Linkify
+                  text={idea.descripcion}
+                  style={{ color: '#F5F5F7', fontSize: 15, lineHeight: 24 }}
+                />
               </View>
             ) : (
               <View
