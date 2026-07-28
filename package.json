@@ -4,6 +4,7 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@op-engineering/op-sqlite": "^17.1.2",
+    "@react-native-voice/voice": "^3.2.4",
     "expo": "~57.0.8",
     "expo-clipboard": "~57.0.1",
     "expo-constants": "~57.0.7",

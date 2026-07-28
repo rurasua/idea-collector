@@ -1,5 +1,6 @@
 import { View, Text, TextInput, Pressable, Alert, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { Linkify } from '@/components/Linkify';
+import { VoiceButton } from '@/components/VoiceButton';
 import { useState, useEffect, useMemo } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useIdeasStore } from '@/store/ideas';
@@ -221,6 +222,15 @@ export default function IdeaDetalleScreen() {
             <Text style={{ color: '#A0A0A8', fontSize: 12, fontWeight: '700', letterSpacing: 1.5, marginBottom: 8 }}>
               DESCRIPCIÓN
             </Text>
+            {/* VoiceButton en appendMode: concatena al texto existente (ej: link)
+                sin pisarlo. Caso de uso estrella: editar idea con link y agregar
+                contexto dictado. */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 8 }}>
+              <VoiceButton
+                appendMode
+                onTranscript={(t) => setDescripcion((prev) => prev ? `${prev} ${t}` : t)}
+              />
+            </View>
             <TextInput
               value={descripcion}
               onChangeText={setDescripcion}

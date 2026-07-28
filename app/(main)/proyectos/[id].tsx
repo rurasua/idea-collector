@@ -5,6 +5,7 @@ import { useIdeasStore } from '@/store/ideas';
 import { useProyectosStore } from '@/store/proyectos';
 import { CenteredModal } from '@/components/CenteredModal';
 import { Linkify } from '@/components/Linkify';
+import { VoiceButton } from '@/components/VoiceButton';
 import type { Idea } from '@/db/schema';
 
 function formatDate(ms: number): string {
@@ -242,6 +243,11 @@ export default function ProyectoDetalleScreen() {
         <Text style={{ color: '#A0A0A8', fontSize: 12, fontWeight: '600', marginBottom: 6 }}>
           DESCRIPCIÓN <Text style={{ color: '#6B6B73' }}>(opcional)</Text>
         </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 8 }}>
+          <VoiceButton
+            onTranscript={(t) => setDescripcion((prev) => prev ? `${prev} ${t}` : t)}
+          />
+        </View>
         <TextInput
           value={descripcion}
           onChangeText={setDescripcion}
