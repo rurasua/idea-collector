@@ -1,12 +1,13 @@
-// SPEC-013 - Voice recorder wrapper.
-// Encapsula @react-native-voice/voice con una API basada en callbacks
-// + estado, para que VoiceButton (React) sea facil de usar.
+// SPEC-013 - Voice recorder wrapper (v2: expo-speech-recognition).
+// Encapsula expo-speech-recognition con una API basada en callbacks + estado
+// para que VoiceButton (React) sea facil de usar.
 
-import Voice, {
-  SpeechErrorEvent,
-  SpeechResultsEvent,
-  SpeechStartEvent,
-} from '@react-native-voice/voice';
+import {
+  ExpoSpeechRecognitionModule,
+  useSpeechRecognitionEvent,
+  type ExpoSpeechRecognitionResultEvent,
+  type ExpoSpeechRecognitionErrorEvent,
+} from 'expo-speech-recognition';
 
 export type VoiceStatus = 'idle' | 'listening' | 'error';
 
@@ -21,10 +22,7 @@ type Listener = (state: VoiceState) => void;
 class VoiceRecorder {
   private state: VoiceState = { status: 'idle', transcript: '', error: null };
   private listeners = new Set<Listener>();
-  // Acumulamos resultados parciales que llegan en vivo.
-  private partials: string[] = [];
 
-  // Suscribirse a cambios de estado. Devuelve una funcion para des-suscribirse.
   subscribe(listener: Listener): () => void {
     this.listeners.add(listener);
     return () => { this.listeners.delete(listener); };
@@ -39,39 +37,36 @@ class VoiceRecorder {
     this.listeners.forEach((l) => l(this.state));
   }
 
-  // Llamar una vez al mount del componente.
+  /**
+   * Llamar una vez al mount del componente. Configura los listeners internos.
+   * Los eventos se reciben a nivel de modulo (no se des-suscriben solos).
+   */
   init() {
-    Voice.onSpeechStart = (_e: SpeechStartEvent) => {
-      this.partials = [];
-      this.setState({ status: 'listening', error: null });
-    };
-    Voice.onSpeechPartialResults = (e: SpeechResultsEvent) => {
-      // Cada parcial es el "ultimo" reconocimiento parcial.
-      const last = e.value?.[e.value.length - 1] ?? '';
-      this.setState({ transcript: this.partials.concat([last]).filter(Boolean).join(' ') });
-    };
-    Voice.onSpeechResults = (e: SpeechResultsEvent) => {
-      // Resultado final: reemplaza todos los parciales.
-      const final = e.value?.[0] ?? '';
-      this.partials = [final];
-      this.setState({ transcript: final, status: 'idle' });
-    };
-    Voice.onSpeechError = (e: SpeechErrorEvent) => {
-      const msg = e.error?.message ?? 'Error de reconocimiento de voz';
-      this.setState({ status: 'error', error: msg });
-    };
+    // No hay setup explicito: los handlers se pasan via start().
   }
 
-  // Llamar en el cleanup del componente.
   destroy() {
-    Voice.destroy().then(Voice.removeAllListeners);
+    // Intenta parar por las dudas.
+    try {
+      ExpoSpeechRecognitionModule.stop();
+    } catch {}
   }
 
   async start(locale: string = 'es-ES'): Promise<void> {
     try {
-      this.partials = [];
       this.setState({ transcript: '', error: null, status: 'listening' });
-      await Voice.start(locale);
+      const { granted } = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      if (!granted) {
+        this.setState({ status: 'error', error: 'Permiso de microfono denegado' });
+        return;
+      }
+      // start() registra los listeners y arranca la escucha.
+      // El modulo mantiene los listeners globales; los manejamos a nivel modulo.
+      ExpoSpeechRecognitionModule.start({
+        lang: locale,
+        interimResults: true,
+        continuous: false,
+      });
     } catch (err: any) {
       this.setState({ status: 'error', error: err?.message ?? 'No se pudo iniciar' });
     }
@@ -79,23 +74,60 @@ class VoiceRecorder {
 
   async stop(): Promise<void> {
     try {
-      await Voice.stop();
+      ExpoSpeechRecognitionModule.stop();
     } catch (err: any) {
-      // Best-effort: si falla, al menos ponemos status en idle.
       this.setState({ status: 'idle' });
     }
   }
 
   clear() {
-    this.partials = [];
     this.setState({ transcript: '', error: null, status: 'idle' });
+  }
+
+  /**
+   * Llamar desde un hook de React (useSpeechRecognitionEvent) para recibir
+   * los eventos en vivo. Este metodo solo delega a la API del plugin.
+   */
+  onResult(handler: (event: ExpoSpeechRecognitionResultEvent) => void) {
+    return useSpeechRecognitionEvent('result', handler);
+  }
+
+  onError(handler: (event: ExpoSpeechRecognitionErrorEvent) => void) {
+    return useSpeechRecognitionEvent('error', handler);
+  }
+
+  /**
+   * Procesa un evento 'result' y actualiza el estado interno.
+   * Llamado por VoiceButton (React component).
+   */
+  handleResult(event: ExpoSpeechRecognitionResultEvent) {
+    // results es un array; el primero (o ultimo) suele ser el mas reciente.
+    const last = event.results[event.results.length - 1];
+    if (!last) return;
+    this.setState({ transcript: last.transcript });
+    if (event.isFinal) {
+      this.setState({ status: 'idle' });
+    }
+  }
+
+  /**
+   * Procesa un evento 'error' y actualiza el estado interno.
+   */
+  handleError(event: ExpoSpeechRecognitionErrorEvent) {
+    // 'no-speech' no es realmente un error: el usuario no hablo.
+    if (event.error === 'no-speech') {
+      this.setState({ status: 'idle' });
+      return;
+    }
+    this.setState({ status: 'error', error: event.message || event.error });
   }
 
   async isAvailable(): Promise<boolean> {
     try {
-      const v1: any = await Voice.isAvailable();
-      // Voice.isAvailable retorna number (1) en Android, boolean en iOS.
-      return v1 === 1 || v1 === true;
+      // getSpeechRecognitionServices devuelve los servicios de reconocimiento
+      // instalados en el dispositivo. Si hay al menos uno, esta disponible.
+      const services = ExpoSpeechRecognitionModule.getSpeechRecognitionServices();
+      return Array.isArray(services) && services.length > 0;
     } catch {
       return false;
     }
