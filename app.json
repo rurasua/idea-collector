@@ -43,7 +43,19 @@
       "expo-secure-store",
       "expo-status-bar",
       "expo-splash-screen",
-      "expo-speech-recognition"
+      "expo-speech-recognition",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Permite que Idea Collector use la camara para capturar ideas."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Permite que Idea Collector acceda a tu galeria para extraer texto de imagenes."
+        }
+      ]
     ]
   }
 }

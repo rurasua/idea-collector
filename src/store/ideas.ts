@@ -14,7 +14,7 @@ interface IdeasState {
 
   load: () => Promise<void>;
   loadByProyecto: (proyectoId: string) => Promise<Idea[]>;
-  create: (input: { proyectoId: string; titulo: string; descripcion?: string | null; tags?: string[] }) => Promise<Idea>;
+  create: (input: { proyectoId: string; titulo: string; descripcion?: string | null; tags?: string[]; imagenPath?: string | null; ocrTexto?: string | null }) => Promise<Idea>;
   setEstado: (id: string, estado: IdeaEstado) => Promise<void>;
   update: (id: string, patch: { titulo?: string; descripcion?: string | null; tags?: string[] }) => Promise<Idea | null>;
   remove: (id: string) => Promise<void>;
@@ -69,6 +69,8 @@ export const useIdeasStore = create<IdeasState>((set, get) => ({
         estado: 'capturando',
         createdAt: Date.now(),
         updatedAt: Date.now(),
+        imagenPath: input.imagenPath ?? null,
+        ocrTexto: input.ocrTexto ?? null,
       };
       set({ ideas: [fakeIdea, ...get().ideas] });
       return fakeIdea;

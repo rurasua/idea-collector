@@ -24,6 +24,9 @@ export interface Idea {
   estado: IdeaEstado;
   createdAt: number;
   updatedAt: number;
+  // SPEC-012: campos opcionales para captura con imagen.
+  imagenPath: string | null;  // path local de la imagen en FileSystem
+  ocrTexto: string | null;    // texto extraido por OCR
 }
 
 export interface PromptGenerado {
@@ -66,7 +69,9 @@ CREATE TABLE IF NOT EXISTS ideas (
   tags TEXT NOT NULL DEFAULT '[]',
   estado TEXT NOT NULL DEFAULT 'capturando',
   created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
+  updated_at INTEGER NOT NULL,
+  imagen_path TEXT,
+  ocr_texto TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_ideas_proyecto_id ON ideas(proyecto_id);
 CREATE INDEX IF NOT EXISTS idx_ideas_created_at ON ideas(created_at DESC);

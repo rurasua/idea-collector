@@ -6,6 +6,7 @@ import { useProyectosStore } from '@/store/proyectos';
 import { CenteredModal } from '@/components/CenteredModal';
 import { Linkify } from '@/components/Linkify';
 import { VoiceButton } from '@/components/VoiceButton';
+import { CaptureImageButton } from '@/components/CaptureImageButton';
 import type { Idea } from '@/db/schema';
 
 function formatDate(ms: number): string {
@@ -72,6 +73,8 @@ export default function ProyectoDetalleScreen() {
   const [showForm, setShowForm] = useState(false);
   const [titulo, setTitulo] = useState('');
   const [descripcion, setDescripcion] = useState('');
+  const [imagenPath, setImagenPath] = useState<string | null>(null);
+  const [ocrTexto, setOcrTexto] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -89,6 +92,8 @@ export default function ProyectoDetalleScreen() {
     setShowForm(false);
     setTitulo('');
     setDescripcion('');
+    setImagenPath(null);
+    setOcrTexto(null);
   };
 
   const onCreate = async () => {
@@ -99,6 +104,8 @@ export default function ProyectoDetalleScreen() {
         proyectoId,
         titulo: titulo.trim(),
         descripcion: descripcion.trim() || null,
+        imagenPath,
+        ocrTexto,
       });
       closeForm();
     } catch (err) {
@@ -256,9 +263,18 @@ export default function ProyectoDetalleScreen() {
         <Text style={{ color: '#A0A0A8', fontSize: 12, fontWeight: '600', marginBottom: 6 }}>
           DESCRIPCIÓN <Text style={{ color: '#6B6B73' }}>(opcional)</Text>
         </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 8, flexWrap: 'wrap' }}>
           <VoiceButton
             onTranscript={(t) => setDescripcion((prev) => prev ? `${prev} ${t}` : t)}
+          />
+          <CaptureImageButton
+            onCapture={(r) => {
+              setImagenPath(r.imagePath);
+              if (r.ocrTexto) {
+                setOcrTexto(r.ocrTexto);
+                setDescripcion((prev) => prev ? `${prev}\n${r.ocrTexto}` : r.ocrTexto);
+              }
+            }}
           />
         </View>
         <TextInput

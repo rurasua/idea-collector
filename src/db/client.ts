@@ -37,6 +37,18 @@ export async function getDatabase(): Promise<DB> {
   return initPromise;
 }
 
+/**
+ * Ejecuta SQL arbitrario. Usado por migraciones. Devuelve void.
+ * Multi-statement: cada sentencia se ejecuta por separado.
+ */
+export async function executeSql(sql: string): Promise<void> {
+  const db = await getDatabase();
+  const statements = sql.split(';').map((s) => s.trim()).filter((s) => s.length > 0);
+  for (const stmt of statements) {
+    db.executeSync(stmt);
+  }
+}
+
 // ============================================================
 // PROYECTOS
 // ============================================================
@@ -150,23 +162,37 @@ export async function getIdea(id: string): Promise<Idea | null> {
   }
 }
 
-export async function insertIdea(input: { proyectoId?: string | null; titulo: string; descripcion?: string | null; tags?: string[] }): Promise<Idea> {
+export async function insertIdea(input: {
+  proyectoId?: string | null;
+  titulo: string;
+  descripcion?: string | null;
+  tags?: string[];
+  imagenPath?: string | null;
+  ocrTexto?: string | null;
+}): Promise<Idea> {
   const id = generateId();
   const now = Date.now();
   const tags = JSON.stringify(input.tags ?? []);
   const descripcion = input.descripcion ?? null;
   const proyectoId = input.proyectoId ?? null;
+  const imagenPath = input.imagenPath ?? null;
+  const ocrTexto = input.ocrTexto ?? null;
   try {
     const db = await getDatabase();
     db.executeSync(
-      'INSERT INTO ideas (id, proyecto_id, titulo, descripcion, tags, estado, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      [id, proyectoId, input.titulo, descripcion, tags, 'capturando', now, now],
+      'INSERT INTO ideas (id, proyecto_id, titulo, descripcion, tags, estado, created_at, updated_at, imagen_path, ocr_texto) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [id, proyectoId, input.titulo, descripcion, tags, 'capturando', now, now, imagenPath, ocrTexto],
     );
     if (proyectoId) await touchProyecto(proyectoId);
   } catch (err) {
     console.warn('insertIdea DB failed:', String(err));
   }
-  return { id, proyectoId, titulo: input.titulo, descripcion, tags: input.tags ?? [], estado: 'capturando', createdAt: now, updatedAt: now };
+  return {
+    id, proyectoId, titulo: input.titulo, descripcion,
+    tags: input.tags ?? [],
+    estado: 'capturando', createdAt: now, updatedAt: now,
+    imagenPath, ocrTexto,
+  };
 }
 
 export async function updateIdeaEstado(id: string, estado: IdeaEstado): Promise<void> {
@@ -180,7 +206,7 @@ export async function updateIdeaEstado(id: string, estado: IdeaEstado): Promise<
 
 export async function updateIdea(
   id: string,
-  patch: { titulo?: string; descripcion?: string | null; tags?: string[] },
+  patch: { titulo?: string; descripcion?: string | null; tags?: string[]; imagenPath?: string | null; ocrTexto?: string | null },
 ): Promise<Idea | null> {
   const fields: string[] = [];
   const values: (string | number | null)[] = [];
@@ -195,6 +221,14 @@ export async function updateIdea(
   if (patch.tags !== undefined) {
     fields.push('tags = ?');
     values.push(JSON.stringify(patch.tags));
+  }
+  if (patch.imagenPath !== undefined) {
+    fields.push('imagen_path = ?');
+    values.push(patch.imagenPath);
+  }
+  if (patch.ocrTexto !== undefined) {
+    fields.push('ocr_texto = ?');
+    values.push(patch.ocrTexto);
   }
   if (fields.length === 0) return getIdea(id);
   fields.push('updated_at = ?');
@@ -268,6 +302,8 @@ interface RawIdeaRow {
   estado: string;
   created_at: number;
   updated_at: number;
+  imagen_path?: string | null;
+  ocr_texto?: string | null;
 }
 
 function rowToIdea(row: RawIdeaRow | any): Idea {
@@ -282,6 +318,8 @@ function rowToIdea(row: RawIdeaRow | any): Idea {
     estado: row.estado as IdeaEstado,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    imagenPath: row.imagen_path ?? null,
+    ocrTexto: row.ocr_texto ?? null,
   };
 }
 
