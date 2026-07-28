@@ -6,10 +6,8 @@ import { useIdeasStore } from '@/store/ideas';
 import { CenteredModal } from '@/components/CenteredModal';
 import { UpdateBanner } from '@/components/UpdateBanner';
 import { checkForUpdate, type UpdateInfo } from '@/services/update-checker';
+import { APP_VERSION } from '@/constants/version';
 import type { Proyecto } from '@/db/schema';
-
-// Version actual hardcoded desde app.json. La fuente de verdad es app.json (expo.version).
-const APP_VERSION = '0.2.0';
 
 function formatDate(ms: number): string {
   return new Date(ms).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });

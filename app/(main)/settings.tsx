@@ -10,6 +10,7 @@ import { useSettingsStore, MODELOS_POR_PROVEEDOR } from '@/store/settings';
 import { PROVEEDORES, testConnection, type Proveedor, type TestResult } from '@/services/llm';
 import { getDatabaseSize, exportAllAsJson } from '@/db/client';
 import { CenteredModal } from '@/components/CenteredModal';
+import { APP_VERSION } from '@/constants/version';
 
 type Tab = 'keys' | 'activo' | 'storage' | 'acerca';
 
@@ -383,7 +384,7 @@ function TabAcerca({ onShowAviso }: { onShowAviso: () => void }) {
       </Text>
       <View style={{ backgroundColor: '#1A1D24', borderRadius: 12, padding: 16 }}>
         <Row label="App" value="Idea Collector" />
-        <Row label="Version" value="0.1.0" />
+        <Row label="Version" value={APP_VERSION} />
         <Row label="Owner" value="Ruben Ramirez" />
         <Row label="Privacidad" value="100% local" />
         <Pressable
