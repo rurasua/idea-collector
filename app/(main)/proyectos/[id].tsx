@@ -129,6 +129,19 @@ export default function ProyectoDetalleScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#0F1115' }}>
+      <Pressable
+        onPress={() => router.push('/(main)/home')}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingHorizontal: 16,
+          paddingVertical: 10,
+          gap: 4,
+        }}
+      >
+        <Text style={{ color: '#0A84FF', fontSize: 16, fontWeight: '700' }}>←</Text>
+        <Text style={{ color: '#0A84FF', fontSize: 14, fontWeight: '600' }}>Proyectos</Text>
+      </Pressable>
       <FlatList
         data={ideas}
         keyExtractor={(i) => i.id}
