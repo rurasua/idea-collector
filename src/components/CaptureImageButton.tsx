@@ -5,8 +5,7 @@
 // En ambos casos corre OCR on-device y llama onCapture.
 
 import { View, Text, Pressable, ActivityIndicator, Alert } from 'react-native';
-import { useState } from 'react';
-import * as ImagePicker from 'expo-image-picker';
+import { useState, useEffect } from 'react';
 import { CameraCapture } from './CameraCapture';
 import { pickFromGallery, type CaptureResult } from '@/services/image-ocr';
 
@@ -23,7 +22,6 @@ export function CaptureImageButton({ onCapture, disabled }: CaptureImageButtonPr
 
   function handlePress() {
     if (busy) return;
-    // Alert con 2 opciones: Camara (abre vista en vivo) o Galeria (picker).
     Alert.alert(
       'Capturar imagen',
       'De donde sacamos la imagen?',
@@ -49,18 +47,30 @@ export function CaptureImageButton({ onCapture, disabled }: CaptureImageButtonPr
     }
   }
 
-  async function handleGalleryPick() {
-    setBusy(true);
-    try {
-      const result = await pickFromGallery();
-      setSource('menu');
-      if (result) onCapture(result);
-    } catch (err: any) {
-      Alert.alert('Error', err?.message ?? 'No se pudo abrir la galeria');
-    } finally {
-      setBusy(false);
-    }
-  }
+  // Galeria: disparar el picker SOLO cuando source cambia a 'gallery'.
+  // useEffect evita el loop infinito de "Too many re-renders".
+  useEffect(() => {
+    if (source !== 'gallery') return;
+    let cancelled = false;
+    (async () => {
+      setBusy(true);
+      try {
+        const result = await pickFromGallery();
+        if (!cancelled) {
+          setSource('menu');
+          if (result) onCapture(result);
+        }
+      } catch (err: any) {
+        if (!cancelled) {
+          Alert.alert('Error', err?.message ?? 'No se pudo abrir la galeria');
+          setSource('menu');
+        }
+      } finally {
+        if (!cancelled) setBusy(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [source]);
 
   if (source === 'camera') {
     return (
@@ -72,9 +82,6 @@ export function CaptureImageButton({ onCapture, disabled }: CaptureImageButtonPr
   }
 
   if (source === 'gallery') {
-    // Trigger picker una vez, luego volver al menu.
-    // Usamos useEffect-equivalente: llamado en cada render de 'gallery'.
-    handleGalleryPick();
     return (
       <View style={{ padding: 20 }}>
         <ActivityIndicator size="large" color="#0A84FF" />
