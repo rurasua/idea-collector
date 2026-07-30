@@ -87,9 +87,8 @@ export async function exportProyecto(proyectoId: string): Promise<string> {
   const data = await buildProyectoExport(proyectoId);
   if (!data) throw new Error(`Proyecto ${proyectoId} no encontrado`);
   const filename = generateFilename({ titulo: data.proyecto.titulo });
-  // En expo-file-system v57 la API legacy (FileSystem.writeAsStringAsync)
-  // emite warnings de deprecacion pero es la unica forma de escribir
-  // texto en un path arbitrario (la API nueva 'File' no expone create/write).
+  // expo-file-system v57 mantiene la API legacy en /legacy para
+  // writeAsStringAsync / readAsStringAsync sin emitir warnings de deprecacion.
   // Para Android, escribimos en el directorio publico de Downloads
   // (requiere WRITE_EXTERNAL_STORAGE o funciona via SAF en API 29+).
   // Si falla, caemos al cache local (siempre escribible).
