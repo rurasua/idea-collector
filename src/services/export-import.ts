@@ -1,9 +1,14 @@
 // SPEC-015 - Export / Import de proyectos.
 // Formato: JSON con texto plano (sin imagenes).
+//
+// NOTA: expo-file-system v57 mantiene la API legacy en /legacy para
+// writeAsStringAsync / readAsStringAsync sin emitir warnings de deprecacion.
+// La API 'moderna' (File/Directory) no expone create/write, asi que
+// usamos la legacy explicita.
 
-import * as FileSystem from 'expo-file-system';
-import { getDatabase, listIdeasByProyecto, insertProyecto, insertIdea, getProyecto } from '@/db/client';
 import { Paths } from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
+import { getDatabase, listIdeasByProyecto, insertProyecto, insertIdea, getProyecto } from '@/db/client';
 
 // ============================================================
 // Types
@@ -87,8 +92,6 @@ export async function exportProyecto(proyectoId: string): Promise<string> {
   const data = await buildProyectoExport(proyectoId);
   if (!data) throw new Error(`Proyecto ${proyectoId} no encontrado`);
   const filename = generateFilename({ titulo: data.proyecto.titulo });
-  // expo-file-system v57 mantiene la API legacy en /legacy para
-  // writeAsStringAsync / readAsStringAsync sin emitir warnings de deprecacion.
   // Para Android, escribimos en el directorio publico de Downloads
   // (requiere WRITE_EXTERNAL_STORAGE o funciona via SAF en API 29+).
   // Si falla, caemos al cache local (siempre escribible).
