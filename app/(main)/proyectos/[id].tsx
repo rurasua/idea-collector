@@ -58,6 +58,7 @@ export default function ProyectoDetalleScreen() {
 
   const proyectos = useProyectosStore((s) => s.proyectos);
   const loadProyectos = useProyectosStore((s) => s.load);
+  const renameProyectoStore = useProyectosStore((s) => s.rename);
   const proyecto = useMemo(() => proyectos.find((p) => p.id === proyectoId), [proyectos, proyectoId]);
 
   const ideasAll = useIdeasStore((s) => s.ideas);
@@ -104,8 +105,9 @@ export default function ProyectoDetalleScreen() {
     if (!renameValue.trim() || renaming) return;
     setRenaming(true);
     try {
-      await renameProyecto(proyectoId, renameValue.trim());
-      await loadProyectos();
+      const trimmed = renameValue.trim();
+      await renameProyecto(proyectoId, trimmed);
+      await renameProyectoStore(proyectoId, trimmed);
       setShowRename(false);
     } catch (err: any) {
       Alert.alert('Error', err?.message ?? 'No se pudo renombrar');

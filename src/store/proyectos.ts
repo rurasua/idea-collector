@@ -14,6 +14,7 @@ interface ProyectosState {
   load: () => Promise<void>;
   create: (input: { titulo: string; descripcion?: string | null; tags?: string[] }) => Promise<Proyecto>;
   setEstado: (id: string, estado: ProyectoEstado) => Promise<void>;
+  rename: (id: string, titulo: string) => Promise<void>;
   remove: (id: string) => Promise<void>;
 }
 
@@ -45,6 +46,11 @@ export const useProyectosStore = create<ProyectosState>((set, get) => ({
     await db.updateProyectoEstado(id, estado);
     set({
       proyectos: get().proyectos.map((p) => (p.id === id ? { ...p, estado, updatedAt: Date.now() } : p)),
+    });
+  },
+  rename: async (id, titulo) => {
+    set({
+      proyectos: get().proyectos.map((p) => (p.id === id ? { ...p, titulo, updatedAt: Date.now() } : p)),
     });
   },
 
