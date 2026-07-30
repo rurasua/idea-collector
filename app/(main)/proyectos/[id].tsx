@@ -1,14 +1,15 @@
 import { View, Text, FlatList, Pressable, RefreshControl, TextInput, Alert } from 'react-native';
 import { useState, useEffect, useMemo } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
+import { Download } from 'lucide-react-native';
 import { useIdeasStore } from '@/store/ideas';
 import { useProyectosStore } from '@/store/proyectos';
 import { CenteredModal } from '@/components/CenteredModal';
 import { Linkify } from '@/components/Linkify';
 import { VoiceButton } from '@/components/VoiceButton';
 import { CaptureImageButton } from '@/components/CaptureImageButton';
+import { exportProyecto } from '@/services/export-import';
 import type { Idea } from '@/db/schema';
-
 function formatDate(ms: number): string {
   return new Date(ms).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
 }
@@ -200,6 +201,35 @@ export default function ProyectoDetalleScreen() {
                 </Text>
               </Pressable>
             )}
+            {/* Boton Exportar proyecto (SPEC-015) */}
+            <Pressable
+              onPress={async () => {
+                try {
+                  const ruta = await exportProyecto(proyectoId);
+                  Alert.alert(
+                    'Exportado',
+                    `El archivo se guardo en:\n${ruta}\n\nLo podes abrir desde la app Archivos del celular.`,
+                  );
+                } catch (err: any) {
+                  Alert.alert('Error', err?.message ?? 'No se pudo exportar');
+                }
+              }}
+              style={{
+                marginTop: 8,
+                backgroundColor: '#252932',
+                paddingVertical: 12,
+                borderRadius: 8,
+                alignItems: 'center',
+                flexDirection: 'row',
+                justifyContent: 'center',
+                gap: 6,
+              }}
+            >
+              <Download size={14} color="#F5F5F7" strokeWidth={2} />
+              <Text style={{ color: '#F5F5F7', fontWeight: '600', fontSize: 13 }}>
+                Exportar proyecto
+              </Text>
+            </Pressable>
           </View>
         }
         ListEmptyComponent={

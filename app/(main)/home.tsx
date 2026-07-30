@@ -1,5 +1,9 @@
 import { View, Text, FlatList, Pressable, RefreshControl, TextInput, Alert } from 'react-native';
 import { useState, useMemo, useEffect } from 'react';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system';
+import { Upload } from 'lucide-react-native';
+import { importProyecto, ImportError } from '@/services/export-import';
 import { router } from 'expo-router';
 import { useProyectosStore } from '@/store/proyectos';
 import { useIdeasStore } from '@/store/ideas';
@@ -74,6 +78,7 @@ export default function HomeScreen() {
   const [descripcion, setDescripcion] = useState('');
   const [saving, setSaving] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+  const [importing, setImporting] = useState(false);
 
   // SPEC-011: check de update al montar el Home.
   useEffect(() => {
@@ -118,6 +123,43 @@ export default function HomeScreen() {
       Alert.alert('Error', String(err));
     } finally {
       setSaving(false);
+    }
+  };
+
+  // SPEC-015: importar proyecto desde archivo JSON.
+  const handleImport = async () => {
+    if (importing) return;
+    setImporting(true);
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ['application/json', '*/*'],
+        copyToCacheDirectory: true,
+      });
+      if (result.canceled) {
+        setImporting(false);
+        return;
+      }
+      const asset = result.assets?.[0];
+      if (!asset) {
+        setImporting(false);
+        return;
+      }
+      const json = await FileSystem.readAsStringAsync(asset.uri);
+      const importResult = await importProyecto(json);
+      Alert.alert(
+        'Importado',
+        `"${importResult.nuevoTitulo}" con ${importResult.ideasCreadas} ${importResult.ideasCreadas === 1 ? 'idea' : 'ideas'} importadas.`,
+        [
+          { text: 'Ver proyecto', onPress: () => router.push(`/(main)/proyectos/${importResult.proyectoId}`) },
+          { text: 'OK' },
+        ],
+      );
+      await loadProyectos();
+    } catch (err: any) {
+      const msg = err instanceof ImportError ? err.message : (err?.message ?? 'No se pudo importar');
+      Alert.alert('Error de importacion', msg);
+    } finally {
+      setImporting(false);
     }
   };
 
@@ -235,6 +277,31 @@ export default function HomeScreen() {
           )
         }
       />
+
+      {/* 📥 Importar (izquierda del Settings) - SPEC-015 */}
+      <Pressable
+        onPress={handleImport}
+        disabled={importing}
+        style={{
+          position: 'absolute',
+          top: 8,
+          right: 258,
+          backgroundColor: '#252932',
+          width: 40,
+          height: 40,
+          borderRadius: 20,
+          alignItems: 'center',
+          justifyContent: 'center',
+          shadowColor: '#000',
+          shadowOpacity: 0.4,
+          shadowRadius: 6,
+          shadowOffset: { width: 0, height: 2 },
+          elevation: 4,
+          opacity: importing ? 0.5 : 1,
+        }}
+      >
+        <Upload size={18} color="#F5F5F7" strokeWidth={1.8} />
+      </Pressable>
 
       {/* ⚙️ Settings (izquierda del FAB) */}
       <Pressable
