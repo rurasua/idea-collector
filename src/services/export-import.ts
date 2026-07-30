@@ -87,7 +87,9 @@ export async function exportProyecto(proyectoId: string): Promise<string> {
   const data = await buildProyectoExport(proyectoId);
   if (!data) throw new Error(`Proyecto ${proyectoId} no encontrado`);
   const filename = generateFilename({ titulo: data.proyecto.titulo });
-  // En expo-file-system v57 usamos Paths para acceder a directorios.
+  // En expo-file-system v57 la API legacy (FileSystem.writeAsStringAsync)
+  // emite warnings de deprecacion pero es la unica forma de escribir
+  // texto en un path arbitrario (la API nueva 'File' no expone create/write).
   // Para Android, escribimos en el directorio publico de Downloads
   // (requiere WRITE_EXTERNAL_STORAGE o funciona via SAF en API 29+).
   // Si falla, caemos al cache local (siempre escribible).
