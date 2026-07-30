@@ -8,6 +8,7 @@
 
 import { Paths } from 'expo-file-system';
 import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
 import { getDatabase, listIdeasByProyecto, insertProyecto, insertIdea, getProyecto } from '@/db/client';
 
 // ============================================================
@@ -68,7 +69,7 @@ export async function buildProyectoExport(proyectoId: string): Promise<ProyectoE
   return {
     version: EXPORT_VERSION,
     exportedAt: Date.now(),
-    appVersion: '0.4.2',
+    appVersion: '0.4.3',
     proyecto: {
       titulo: proyecto.titulo,
       descripcion: proyecto.descripcion,
@@ -85,36 +86,30 @@ export async function buildProyectoExport(proyectoId: string): Promise<ProyectoE
 }
 
 /**
- * Serializa el export y lo escribe en Downloads/.
- * Devuelve la ruta absoluta del archivo.
+ * Serializa el export, lo escribe en el cache del app y abre el
+ * menu de compartir del sistema (expo-sharing). El usuario elige
+ * "Archivos > Descargas" desde ahi para guardarlo.
  */
-export async function exportProyecto(proyectoId: string): Promise<string> {
+export async function exportProyecto(proyectoId: string): Promise<{ filename: string; uri: string }> {
   const data = await buildProyectoExport(proyectoId);
   if (!data) throw new Error(`Proyecto ${proyectoId} no encontrado`);
   const filename = generateFilename({ titulo: data.proyecto.titulo });
-  // Para Android, escribimos en el directorio publico de Downloads
-  // (requiere WRITE_EXTERNAL_STORAGE o funciona via SAF en API 29+).
-  // Si falla, caemos al cache local (siempre escribible).
-  const targetPaths = [
-    `/storage/emulated/0/Download/${filename}`,        // Android Downloads publico
-    `${Paths.cache.uri}${filename}`,                   // fallback al cache del app
-  ];
   const json = JSON.stringify(data, null, 2);
-  let writtenPath: string | null = null;
-  for (const p of targetPaths) {
-    try {
-      await FileSystem.writeAsStringAsync(p, json, { encoding: 'utf8' });
-      writtenPath = p;
-      break;
-    } catch {
-      // sigue intentando
-    }
+  // Escribimos en un directorio del app (Paths.cache) que es accesible
+  // para expo-sharing. No requiere permisos especiales.
+  const fileUri = `${Paths.cache.uri}${filename}`;
+  await FileSystem.writeAsStringAsync(fileUri, json, { encoding: 'utf8' });
+  // Abrimos el menu de compartir del sistema. Desde ahi, el usuario
+  // puede elegir "Archivos > Descargas" o cualquier app de destino.
+  const isAvailable = await Sharing.isAvailableAsync();
+  if (!isAvailable) {
+    throw new Error('No hay forma de compartir en este dispositivo.');
   }
-  if (!writtenPath) {
-    writtenPath = `${Paths.cache.uri}${filename}`;
-    await FileSystem.writeAsStringAsync(writtenPath, json, { encoding: 'utf8' });
-  }
-  return writtenPath;
+  await Sharing.shareAsync(fileUri, {
+    mimeType: 'application/json',
+    dialogTitle: 'Guardar o compartir proyecto',
+  });
+  return { filename, uri: fileUri };
 }
 
 // ============================================================
@@ -201,6 +196,19 @@ export async function importProyecto(json: string): Promise<ImportResult> {
     ideasCreadas,
     nuevoTitulo: tituloFinal,
   };
+}
+
+/**
+ * Actualiza el titulo del proyecto. Lanza si el titulo es invalido.
+ */
+export async function renameProyecto(proyectoId: string, nuevoTitulo: string): Promise<void> {
+  const trimmed = nuevoTitulo.trim();
+  if (!trimmed) throw new Error('El titulo no puede estar vacio.');
+  const db = await getDatabase();
+  db.executeSync(
+    'UPDATE proyectos SET titulo = ?, updated_at = ? WHERE id = ?',
+    [trimmed, Date.now(), proyectoId],
+  );
 }
 
 export { ImportError };

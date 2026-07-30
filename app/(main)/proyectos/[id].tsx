@@ -8,7 +8,7 @@ import { CenteredModal } from '@/components/CenteredModal';
 import { Linkify } from '@/components/Linkify';
 import { VoiceButton } from '@/components/VoiceButton';
 import { CaptureImageButton } from '@/components/CaptureImageButton';
-import { exportProyecto } from '@/services/export-import';
+import { exportProyecto, renameProyecto } from '@/services/export-import';
 import type { Idea } from '@/db/schema';
 function formatDate(ms: number): string {
   return new Date(ms).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
@@ -77,6 +77,9 @@ export default function ProyectoDetalleScreen() {
   const [imagenPath, setImagenPath] = useState<string | null>(null);
   const [ocrTexto, setOcrTexto] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [showRename, setShowRename] = useState(false);
+  const [renameValue, setRenameValue] = useState('');
+  const [renaming, setRenaming] = useState(false);
 
   useEffect(() => {
     void loadProyectos();
@@ -95,6 +98,20 @@ export default function ProyectoDetalleScreen() {
     setDescripcion('');
     setImagenPath(null);
     setOcrTexto(null);
+  };
+
+  const onRename = async () => {
+    if (!renameValue.trim() || renaming) return;
+    setRenaming(true);
+    try {
+      await renameProyecto(proyectoId, renameValue.trim());
+      await loadProyectos();
+      setShowRename(false);
+    } catch (err: any) {
+      Alert.alert('Error', err?.message ?? 'No se pudo renombrar');
+    } finally {
+      setRenaming(false);
+    }
   };
 
   const onCreate = async () => {
@@ -174,9 +191,27 @@ export default function ProyectoDetalleScreen() {
             <Text style={{ color: '#A0A0A8', fontSize: 12, fontWeight: '600', marginBottom: 4 }}>
               PROYECTO
             </Text>
-            <Text style={{ color: '#F5F5F7', fontSize: 20, fontWeight: '800', marginBottom: 4 }}>
-              {proyecto?.titulo ?? 'Cargando...'}
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+              <Text style={{ color: '#F5F5F7', fontSize: 20, fontWeight: '800', flex: 1 }}>
+                {proyecto?.titulo ?? 'Cargando...'}
+              </Text>
+              <Pressable
+                onPress={() => {
+                  setRenameValue(proyecto?.titulo ?? '');
+                  setShowRename(true);
+                }}
+                style={{
+                  backgroundColor: '#252932',
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 8,
+                }}
+              >
+                <Text style={{ color: '#0A84FF', fontWeight: '600', fontSize: 12 }}>
+                  ✏️ Editar
+                </Text>
+              </Pressable>
+            </View>
             {proyecto?.descripcion ? (
               <Text style={{ color: '#A0A0A8', fontSize: 14, lineHeight: 20 }}>
                 {proyecto.descripcion}
@@ -205,11 +240,9 @@ export default function ProyectoDetalleScreen() {
             <Pressable
               onPress={async () => {
                 try {
-                  const ruta = await exportProyecto(proyectoId);
-                  Alert.alert(
-                    'Exportado',
-                    `El archivo se guardo en:\n${ruta}\n\nLo podes abrir desde la app Archivos del celular.`,
-                  );
+                  // expo-sharing abre el menu del sistema. El usuario elige
+                  // destino (Archivos, WhatsApp, Drive, etc). No requiere Alert.
+                  await exportProyecto(proyectoId);
                 } catch (err: any) {
                   Alert.alert('Error', err?.message ?? 'No se pudo exportar');
                 }
@@ -348,6 +381,44 @@ export default function ProyectoDetalleScreen() {
             </Text>
           </Pressable>
         </View>
+      </CenteredModal>
+
+      <CenteredModal
+        visible={showRename}
+        title="Editar nombre del proyecto"
+        onClose={() => setShowRename(false)}
+      >
+        <Text style={{ color: '#A0A0A8', fontSize: 12, marginBottom: 6 }}>NUEVO TITULO</Text>
+        <TextInput
+          value={renameValue}
+          onChangeText={setRenameValue}
+          autoFocus
+          placeholder="Titulo del proyecto"
+          placeholderTextColor="#6B6B73"
+          style={{
+            backgroundColor: '#1A1D24',
+            color: '#F5F5F7',
+            borderRadius: 8,
+            paddingHorizontal: 12,
+            paddingVertical: 10,
+            marginBottom: 16,
+            fontSize: 14,
+          }}
+        />
+        <Pressable
+          onPress={onRename}
+          disabled={renaming || !renameValue.trim()}
+          style={{
+            backgroundColor: renameValue.trim() ? '#0A84FF' : '#3A3F4A',
+            paddingVertical: 12,
+            borderRadius: 8,
+            alignItems: 'center',
+          }}
+        >
+          <Text style={{ color: '#F5F5F7', fontWeight: '700' }}>
+            {renaming ? 'Guardando...' : 'Guardar'}
+          </Text>
+        </Pressable>
       </CenteredModal>
     </View>
   );
