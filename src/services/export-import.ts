@@ -10,6 +10,7 @@ import { Paths } from 'expo-file-system';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { getDatabase, listIdeasByProyecto, insertProyecto, insertIdea, getProyecto } from '@/db/client';
+import type { Proyecto } from '@/db/schema';
 
 // ============================================================
 // Types
@@ -39,6 +40,7 @@ export interface ImportResult {
   proyectoId: string;
   ideasCreadas: number;
   nuevoTitulo: string;       // titulo final (puede tener sufijo '(1)')
+  proyecto: Proyecto;         // objeto completo para meter al store
 }
 
 // ============================================================
@@ -195,6 +197,7 @@ export async function importProyecto(json: string): Promise<ImportResult> {
     proyectoId: nuevoProyecto.id,
     ideasCreadas,
     nuevoTitulo: tituloFinal,
+    proyecto: nuevoProyecto,
   };
 }
 

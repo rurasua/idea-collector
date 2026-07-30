@@ -67,6 +67,7 @@ function ProyectoCard({ proyecto, count, onPress, onDelete }: {
 export default function HomeScreen() {
   const proyectos = useProyectosStore((s) => s.proyectos);
   const loadProyectos = useProyectosStore((s) => s.load);
+  const prependProyecto = useProyectosStore((s) => s.prepend);
   const createProyecto = useProyectosStore((s) => s.create);
   const removeProyecto = useProyectosStore((s) => s.remove);
   const ideas = useIdeasStore((s) => s.ideas);
@@ -146,6 +147,9 @@ export default function HomeScreen() {
       }
       const json = await FileSystem.readAsStringAsync(asset.uri);
       const importResult = await importProyecto(json);
+      // Insertar el proyecto al inicio del store para que aparezca
+      // al instante en la lista (loadProyectos() no hace nada si ya cargo).
+      prependProyecto(importResult.proyecto);
       Alert.alert(
         'Importado',
         `"${importResult.nuevoTitulo}" con ${importResult.ideasCreadas} ${importResult.ideasCreadas === 1 ? 'idea' : 'ideas'} importadas.`,
@@ -154,7 +158,6 @@ export default function HomeScreen() {
           { text: 'OK' },
         ],
       );
-      await loadProyectos();
     } catch (err: any) {
       const msg = err instanceof ImportError ? err.message : (err?.message ?? 'No se pudo importar');
       Alert.alert('Error de importacion', msg);

@@ -13,6 +13,7 @@ interface ProyectosState {
 
   load: () => Promise<void>;
   create: (input: { titulo: string; descripcion?: string | null; tags?: string[] }) => Promise<Proyecto>;
+  prepend: (proyecto: Proyecto) => void;
   setEstado: (id: string, estado: ProyectoEstado) => Promise<void>;
   rename: (id: string, titulo: string) => Promise<void>;
   remove: (id: string) => Promise<void>;
@@ -40,6 +41,9 @@ export const useProyectosStore = create<ProyectosState>((set, get) => ({
     const proyecto = await db.insertProyecto(input);
     set({ proyectos: [proyecto, ...get().proyectos] });
     return proyecto;
+  },
+  prepend: (proyecto) => {
+    set({ proyectos: [proyecto, ...get().proyectos] });
   },
 
   setEstado: async (id, estado) => {
