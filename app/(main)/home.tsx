@@ -2,7 +2,7 @@ import { View, Text, FlatList, Pressable, RefreshControl, TextInput, Alert } fro
 import { useState, useMemo, useEffect } from 'react';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
-import { Upload } from 'lucide-react-native';
+import { BottomNav } from '@/components/BottomNav';
 import { importProyecto, ImportError } from '@/services/export-import';
 import { router } from 'expo-router';
 import { useProyectosStore } from '@/store/proyectos';
@@ -177,6 +177,7 @@ export default function HomeScreen() {
           fontWeight: '800',
           letterSpacing: 2,
           marginBottom: 8,
+          textAlign: 'center',
         }}
       >
         IDEA COLLECTOR
@@ -245,7 +246,7 @@ export default function HomeScreen() {
             onDelete={() => removeProyecto(item.id)}
           />
         )}
-        contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
+        contentContainerStyle={{ padding: 16, paddingBottom: 140 }}
         ListHeaderComponent={
           <View>
             {updateInfo && (
@@ -257,12 +258,10 @@ export default function HomeScreen() {
             {Hero}
             {proyectos.length > 0 && (
               <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
-                <Text style={{ color: '#6B6B73', fontSize: 12, fontWeight: '700', letterSpacing: 1.5, flex: 1 }}>
-                  MIS PROYECTOS
+                <Text style={{ color: '#F5F5F7', fontSize: 18, fontWeight: '700', flex: 1 }}>
+                  Mis Proyectos ({proyectos.length})
                 </Text>
-                <Text style={{ color: '#6B6B73', fontSize: 12 }}>
-                  {proyectos.length} en total
-                </Text>
+                <Text style={{ color: '#6B6B73', fontSize: 14 }}>→</Text>
               </View>
             )}
           </View>
@@ -281,68 +280,19 @@ export default function HomeScreen() {
         }
       />
 
-      {/* 📥 Importar (izquierda del Settings) - SPEC-015 */}
-      <Pressable
-        onPress={handleImport}
-        disabled={importing}
-        style={{
-          position: 'absolute',
-          top: 8,
-          right: 258,
-          backgroundColor: '#252932',
-          width: 40,
-          height: 40,
-          borderRadius: 20,
-          alignItems: 'center',
-          justifyContent: 'center',
-          shadowColor: '#000',
-          shadowOpacity: 0.4,
-          shadowRadius: 6,
-          shadowOffset: { width: 0, height: 2 },
-          elevation: 4,
-          opacity: importing ? 0.5 : 1,
-        }}
-      >
-        <Upload size={18} color="#F5F5F7" strokeWidth={1.8} />
-      </Pressable>
-
-      {/* ⚙️ Settings (izquierda del FAB) */}
-      <Pressable
-        onPress={() => router.push('/(main)/settings' as any)}
-        style={{
-          position: 'absolute',
-          top: 8,
-          right: 210,
-          backgroundColor: '#252932',
-          width: 40,
-          height: 40,
-          borderRadius: 20,
-          alignItems: 'center',
-          justifyContent: 'center',
-          shadowColor: '#000',
-          shadowOpacity: 0.4,
-          shadowRadius: 6,
-          shadowOffset: { width: 0, height: 2 },
-          elevation: 4,
-        }}
-      >
-        <Text style={{ color: '#F5F5F7', fontSize: 18 }}>⚙️</Text>
-      </Pressable>
-
-      {/* FAB arriba a la derecha — siempre visible */}
+      {/* FAB circular arriba a la derecha — siempre visible */}
       <Pressable
         onPress={() => setShowForm(true)}
         style={{
           position: 'absolute',
-          top: 8,
+          top: 16,
           right: 16,
+          width: 48,
+          height: 48,
+          borderRadius: 24,
           backgroundColor: '#0A84FF',
-          paddingVertical: 10,
-          paddingHorizontal: 14,
-          borderRadius: 8,
-          flexDirection: 'row',
           alignItems: 'center',
-          gap: 6,
+          justifyContent: 'center',
           shadowColor: '#000',
           shadowOpacity: 0.4,
           shadowRadius: 6,
@@ -350,8 +300,7 @@ export default function HomeScreen() {
           elevation: 4,
         }}
       >
-        <Text style={{ color: '#F5F5F7', fontSize: 18, fontWeight: '700', lineHeight: 20 }}>+</Text>
-        <Text style={{ color: '#F5F5F7', fontSize: 14, fontWeight: '700' }}>Nuevo proyecto</Text>
+        <Text style={{ color: '#F5F5F7', fontSize: 26, fontWeight: '300', lineHeight: 28 }}>+</Text>
       </Pressable>
 
       <CenteredModal
@@ -423,6 +372,15 @@ export default function HomeScreen() {
           </Pressable>
         </View>
       </CenteredModal>
+
+      <BottomNav
+        active="home"
+        onChange={() => {}}
+        onHome={() => {}}
+        onProjects={() => {}}
+        onImport={handleImport}
+        onSettings={() => router.push('/(main)/settings' as any)}
+      />
     </View>
   );
 }
