@@ -1,7 +1,7 @@
 import { View, Text, FlatList, Pressable, RefreshControl, TextInput, Alert } from 'react-native';
 import { useState, useMemo, useEffect } from 'react';
 import * as DocumentPicker from 'expo-document-picker';
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import { Upload } from 'lucide-react-native';
 import { importProyecto, ImportError } from '@/services/export-import';
 import { router } from 'expo-router';
